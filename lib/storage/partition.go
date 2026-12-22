@@ -373,6 +373,10 @@ type partitionMetrics struct {
 	ScheduledDownsamplingPartitions     uint64
 	ScheduledDownsamplingPartitionsSize uint64
 
+	// Partitions for closed months with parts waiting for applying retention filters, and the size of these parts.
+	ScheduledRetentionFiltersPartitions     uint64
+	ScheduledRetentionFiltersPartitionsSize uint64
+
 	IndexDBMetrics IndexDBMetrics
 }
 
@@ -390,6 +394,11 @@ func (pt *partition) UpdateMetrics(m *partitionMetrics) {
 	isDedupScheduled := pt.isDedupScheduled.Load()
 	if isDedupScheduled {
 		m.ScheduledDownsamplingPartitions++
+	}
+
+	if n := pt.getRetentionFiltersPendingBytesLocked(time.Now().UnixMilli()); n > 0 {
+		m.ScheduledRetentionFiltersPartitions++
+		m.ScheduledRetentionFiltersPartitionsSize += n
 	}
 
 	for _, pw := range pt.inmemoryParts {
@@ -1608,6 +1617,10 @@ func (pt *partition) mergePartsInternal(dstPartPath string, bsw *blockStreamWrit
 	mergesCount.Add(1)
 	if err != nil {
 		return nil, fmt.Errorf("cannot merge %d parts to %s: %w", len(bsrs), dstPartPath, err)
+	}
+	if pt.s.retentionFiltersID != 0 {
+		ph.RetentionFiltersID = pt.s.retentionFiltersID
+		ph.RetentionFiltersTimestamp = currentTimestamp
 	}
 	if dstPartPath != "" {
 		ph.MinDedupInterval = GetDedupInterval()

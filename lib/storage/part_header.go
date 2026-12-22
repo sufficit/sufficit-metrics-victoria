@@ -31,6 +31,13 @@ type partHeader struct {
 
 	// MinDedupInterval is minimal dedup interval in milliseconds across all the blocks in the part.
 	MinDedupInterval int64
+
+	// RetentionFiltersID identifies the -retentionFilter set applied to the part (Sufficit fork).
+	// It is zero if retention filters weren't applied.
+	RetentionFiltersID uint64 `json:",omitempty"`
+
+	// RetentionFiltersTimestamp is the timestamp in milliseconds used for applying RetentionFiltersID.
+	RetentionFiltersTimestamp int64 `json:",omitempty"`
 }
 
 // String returns string representation of ph.
@@ -45,6 +52,8 @@ func (ph *partHeader) Reset() {
 	ph.MinTimestamp = (1 << 63) - 1
 	ph.MaxTimestamp = -1 << 63
 	ph.MinDedupInterval = 0
+	ph.RetentionFiltersID = 0
+	ph.RetentionFiltersTimestamp = 0
 }
 
 func (ph *partHeader) readMinDedupInterval(partPath string) error {

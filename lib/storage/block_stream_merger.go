@@ -71,7 +71,8 @@ func (bsm *blockStreamMerger) Init(bsrs []*blockStreamReader, retentionDeadlineF
 
 func (bsm *blockStreamMerger) getRetentionDeadline(bh *blockHeader) int64 {
 	metricID := bh.TSID.MetricID
-	if metricID == bsm.lastMetricID {
+	if metricID == bsm.lastMetricID && bsm.lastDeadline != 0 {
+		// Zero lastDeadline means the cache is empty.
 		return bsm.lastDeadline
 	}
 	deadline := bsm.retentionDeadlineFunc(metricID)

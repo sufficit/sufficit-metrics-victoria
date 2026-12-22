@@ -36,6 +36,7 @@ var (
 	retentionFilter = flagutil.NewArrayString("retentionFilter", "Per-metric retention filter in the format '{selector}:duration', e.g. '{__name__=~\"ivr_.+\"}:30d'. "+
 		"Metrics matching selector use the specified duration instead of -retentionPeriod. The first matching filter wins. "+
 		"Supported duration units: s (second), m (minute), h (hour), d (day), w (week), y (year). "+
+		"Expired samples are removed by background merges, including the partitions for closed months. "+
 		"This flag can be specified multiple times.")
 	snapshotAuthKey   = flagutil.NewPassword("snapshotAuthKey", "authKey, which must be passed in query string to /snapshot* pages. It overrides -httpAuth.*")
 	forceMergeAuthKey = flagutil.NewPassword("forceMergeAuthKey", "authKey, which must be passed in query string to /internal/force_merge pages. It overrides -httpAuth.*")
@@ -742,6 +743,8 @@ func writeStorageMetrics(w io.Writer, strg *storage.Storage) {
 
 	metrics.WriteGaugeUint64(w, `vm_downsampling_partitions_scheduled`, tm.ScheduledDownsamplingPartitions)
 	metrics.WriteGaugeUint64(w, `vm_downsampling_partitions_scheduled_size_bytes`, tm.ScheduledDownsamplingPartitionsSize)
+	metrics.WriteGaugeUint64(w, `vm_retention_filters_partitions_scheduled`, tm.ScheduledRetentionFiltersPartitions)
+	metrics.WriteGaugeUint64(w, `vm_retention_filters_partitions_scheduled_size_bytes`, tm.ScheduledRetentionFiltersPartitionsSize)
 
 	metrics.WriteGaugeUint64(w, `vm_metrics_metadata_storage_items`, m.MetadataStorageItemsCurrent)
 	metrics.WriteCounterUint64(w, `vm_metrics_metadata_storage_size_bytes`, m.MetadataStorageCurrentSizeBytes)

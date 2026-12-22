@@ -140,6 +140,16 @@ This fork extends VictoriaMetrics with a `-retentionFilter` flag that allows app
 
 Each filter is specified as `{selector}:duration`. Metrics matching the selector use the given duration instead of the global `-retentionPeriod`. Non-matching metrics use the global retention as usual. The **first matching filter wins** when multiple filters are provided. Filtering is applied at merge time.
 
+Partitions for closed months are processed automatically: every `-storage.finalDedupScheduleCheckInterval` (1h by default) the storage looks for data parts with samples expired by the configured filters and rewrites only these parts. No calls to `/internal/force_merge` or external cleanup jobs are needed.
+
+- A part is rewritten when at least 7 more days of its time range have expired for some filter, or when its whole time range has expired. So expired samples in closed months may stay on disk for up to 7 days longer than the filter duration.
+- Every part stores the set of filters and the time they were applied in `metadata.json`. Unchanged parts are not rewritten again, including after restarts. Changing `-retentionFilter` values re-evaluates the existing data.
+- If there is not enough free disk space, parts are postponed and smaller parts go first. The space reserved by `-storage.minFreeDiskSpaceBytes` is respected.
+- Deleted samples cannot be recovered. Reducing the duration of a filter deletes the matching historical data at the next check.
+- The index size does not shrink; it is dropped together with the partition after the global `-retentionPeriod`.
+
+Progress can be tracked via `vm_retention_filters_partitions_scheduled` and `vm_retention_filters_partitions_scheduled_size_bytes` metrics (pending work) and via `applied retention filters at partition` log messages with the number of deleted rows.
+
 ### `-retentionFilter` flag
 
 ```
@@ -188,11 +198,12 @@ ExecStart=/usr/local/bin/victoria-metrics-prod \
 | File | Description |
 |------|-------------|
 | `lib/storage/retention_filter.go` | `RetentionFilterSpec`, `retentionFilter`, `simpleMatcher`, `parseRetentionFilters`, `parseRetentionDurationMs` |
+| `lib/storage/retention_filter_merge.go` | Selection and rewriting of parts in closed months |
 | `lib/storage/storage.go` | `OpenOptions.RetentionFilters`, `makeRetentionDeadlineFunc`, `DebugFlush` |
 | `lib/storage/block_stream_merger.go` | `retentionDeadlineFunc` passed into merge |
 | `lib/storage/merge.go` | Deadline function applied per metric block |
 | `app/vmstorage/main.go` | `-retentionFilter` CLI flag registration |
-| `lib/storage/retention_filter_test.go` | Unit and integration tests |
+| `lib/storage/retention_filter_test.go`, `lib/storage/retention_filter_merge_test.go` | Unit and integration tests |
 
 ---
 

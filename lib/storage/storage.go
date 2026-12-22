@@ -65,6 +65,9 @@ type Storage struct {
 	retentionMsecs   int64
 	retentionFilters []*retentionFilter
 
+	// retentionFiltersID identifies retentionFilters. It is zero if there are no filters.
+	retentionFiltersID uint64
+
 	// lock file for exclusive access to the storage on the given path.
 	flockF *os.File
 
@@ -205,6 +208,7 @@ func MustOpenStorage(path string, opts OpenOptions) *Storage {
 			logger.Panicf("FATAL: cannot parse -retentionFilter: %s", err)
 		}
 		s.retentionFilters = filters
+		s.retentionFiltersID = getRetentionFiltersID(opts.RetentionFilters)
 	}
 
 	fs.MustMkdirIfNotExist(path)

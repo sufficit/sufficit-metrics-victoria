@@ -470,7 +470,7 @@ func (tb *table) startHistoricalMergeWatcher() {
 }
 
 func (tb *table) historicalMergeWatcher() {
-	if !isDedupEnabled() {
+	if !isDedupEnabled() && len(tb.s.retentionFilters) == 0 {
 		// Deduplication and retentionFilters are disabled.
 		return
 	}
@@ -501,6 +501,10 @@ func (tb *table) historicalMergeWatcher() {
 			}
 			if mergeScheduled {
 				ptwsToMerge = append(ptwsToMerge, ptw)
+				continue
+			}
+			if err := ptw.pt.applyRetentionFilters(tb.stopCh); err != nil {
+				logger.Errorf("%s", err)
 			}
 		}
 		for _, ptw := range ptwsToMerge {
